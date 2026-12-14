@@ -44,21 +44,25 @@ The application is designed as an engineering project for exploring the end-to-e
 
 ```mermaid
 flowchart TD
-    U[Browser] --> API[FastAPI application]
-    API --> PG[(PostgreSQL)]
-    API --> S3[(Amazon S3)]
-    S3 --> W[Ingestion worker]
-    W --> P[PDF / DOCX / TXT / MD extraction]
-    P --> C[Chunking]
-    C --> E[OpenAI embeddings]
+    B[Browser UI] -->|request upload URL| API[FastAPI application]
+    API -->|create document record| PG[(PostgreSQL)]
+    API -->|presigned PUT URL| B
+    B -->|direct file upload| S3[(Amazon S3)]
+    B -->|complete upload| API
+    API -->|schedule process_s3_key in-process| BG[FastAPI BackgroundTasks]
+    BG -->|download original object| S3
+    BG --> P[PDF / DOCX / TXT / MD extraction]
+    P --> C[1,200-character chunks · 180 overlap]
+    C --> E[OpenAI text-embedding-3-small]
     E --> Q[(Qdrant Cloud)]
-    U --> API
+    B -->|POST /api/chat| API
     API --> G[LangGraph workflow]
-    G --> R[Qdrant retrieval with ACL filters]
-    R --> N[NVIDIA Nemotron]
-    N -. primary failure .-> O[OpenAI GPT-4o mini fallback]
+    G -->|query embedding + ACL filters| Q
+    G --> N[NVIDIA Nemotron primary]
+    N -. provider failure .-> O[OpenAI GPT-4o mini fallback]
     G --> PG
-    API --> RIUS[Optional GlassFlow RIUS]
+    API --> RIUS[Optional GlassFlow RIUS tracing]
+    BG --> PG
 ```
 
 ### Data responsibilities
@@ -68,7 +72,7 @@ flowchart TD
 | FastAPI | Web UI, HTTP endpoints, upload coordination, chat requests |
 | Amazon S3 | Original uploaded document objects |
 | PostgreSQL | Document metadata, processing state, audit events, feedback, approvals, conversation messages |
-| Ingestion worker | Download, extract, chunk, embed, and index documents |
+| FastAPI BackgroundTasks function (`process_s3_key`) | In-process download, extraction, chunking, embedding, and indexing; not a separate durable worker service |
 | OpenAI embeddings | Convert text chunks and questions into vectors |
 | Qdrant Cloud | Store and retrieve vector points |
 | LangGraph | Orchestrate guard, retrieval, generation, and validation steps |
@@ -428,7 +432,7 @@ External service checks for AWS, Qdrant, and model providers require valid crede
 ## Operational notes and limitations
 
 - The application uses external paid services: OpenAI embeddings and fallback generation, NVIDIA generation, AWS S3, and Qdrant Cloud.
-- The current ingestion task is launched as a FastAPI background task. It is not yet a durable external job queue such as SQS or Celery.
+- The current ingestion task is launched as a FastAPI `BackgroundTasks` function inside the API process. It is not a separate worker service or a durable external job queue such as SQS, Celery, or a managed task queue. A process restart can interrupt an in-flight task; production-grade durable ingestion requires a persistent queue and independently managed workers.
 - OCR, image extraction, and multimodal document parsing are not implemented.
 - The configured relevance threshold is a simple score cutoff; retrieval quality depends on document structure, chunking, embedding behavior, and the selected threshold.
 - The LLM is instructed to answer from retrieved evidence and cite source markers, but generated citations and factual grounding still require evaluation. Treat outputs as assisted retrieval, not guaranteed truth.
