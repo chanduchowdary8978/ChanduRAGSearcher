@@ -470,3 +470,13 @@ No license file is currently included in this repository. Unless a license is ad
 ---
 
 **ChanduRAGSearcher** — document ingestion, retrieval, and grounded question answering across a cloud-backed knowledge workspace.
+
+---
+
+## Operational scope and known limitations
+
+This repository is an engineering prototype, not a production-ready multi-tenant document platform. Ingestion is scheduled through FastAPI `BackgroundTasks` in the application process; it is not a durable queue or independently supervised worker. A process restart can interrupt an in-flight ingestion task. For production use, move ingestion to a durable queue/worker system, add retry and idempotency policies, and monitor queue age and failed jobs.
+
+Tenant, owner, and group filters are applied in the retrieval path, but this should not be treated as a complete security certification. Review every API route, object-storage authorization path, identity source, and database query before exposing the service to untrusted users. The default demonstration principal is for local demonstration only. Human-review records record an approval decision; they do not execute the requested action.
+
+The configured NVIDIA-to-OpenAI generation fallback does not remove the OpenAI dependency: embeddings are generated through OpenAI in the current implementation. Keep credentials in local environment configuration, never in source control.
