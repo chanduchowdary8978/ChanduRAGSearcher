@@ -63,6 +63,16 @@ flowchart TD
     G --> PG
     API --> RIUS[Optional GlassFlow RIUS tracing]
     BG --> PG
+    classDef ui fill:#e8f1ff,stroke:#356ac3,color:#142b4d,stroke-width:1.5px
+    classDef api fill:#f1eaff,stroke:#7952b3,color:#30204b
+    classDef storage fill:#e6f5ed,stroke:#27835a,color:#153d2b
+    classDef pipeline fill:#fff2d9,stroke:#b7791f,color:#4a3210
+    classDef model fill:#dff3f2,stroke:#278b86,color:#153d3a
+    class B ui
+    class API api
+    class PG,S3,Q storage
+    class BG,P,C,G pipeline
+    class E,N,O,RIUS model
 ```
 
 ### Data responsibilities
